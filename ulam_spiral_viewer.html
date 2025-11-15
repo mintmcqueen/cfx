@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ulam Spiral Viewer</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #e0e0e0;
+        }
+        h1 {
+            text-align: center;
+            color: #4a9eff;
+        }
+        .controls {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .control-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: inline-block;
+            width: 120px;
+            color: #a0a0a0;
+        }
+        input[type="number"], input[type="range"] {
+            width: 200px;
+            background: #3a3a3a;
+            border: 1px solid #555;
+            color: #e0e0e0;
+            padding: 5px;
+        }
+        button {
+            background: #4a9eff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #3a8eef;
+        }
+        #canvas-container {
+            text-align: center;
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            overflow: auto;
+        }
+        canvas {
+            border: 2px solid #444;
+            image-rendering: pixelated;
+        }
+        .info {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .info h3 {
+            color: #4a9eff;
+            margin-top: 0;
+        }
+        #stats {
+            color: #888;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Ulam Spiral Visualizer</h1>
+
+    <div class="controls">
+        <div class="control-group">
+            <label for="size">Size (odd):</label>
+            <input type="number" id="size" value="101" min="11" max="501" step="2">
+        </div>
+        <div class="control-group">
+            <label for="cellSize">Cell Size:</label>
+            <input type="range" id="cellSize" min="1" max="10" value="2">
+            <span id="cellSizeValue">2</span>px
+        </div>
+        <div class="control-group">
+            <label for="colorScheme">Color Scheme:</label>
+            <select id="colorScheme" style="background: #3a3a3a; border: 1px solid #555; color: #e0e0e0; padding: 5px;">
+                <option value="bw">Black & White</option>
+                <option value="blue">Blue Primes</option>
+                <option value="green">Green Primes</option>
+                <option value="rainbow">Rainbow</option>
+            </select>
+        </div>
+        <button onclick="generateSpiral()">Generate Spiral</button>
+        <button onclick="downloadImage()">Download PNG</button>
+        <div id="stats"></div>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="spiral"></canvas>
+    </div>
+
+    <div class="info">
+        <h3>About Ulam Spirals</h3>
+        <p>
+            The Ulam spiral arranges natural numbers in a spiral pattern starting from 1 at the center.
+            Prime numbers are highlighted, revealing unexpected diagonal patterns that hint at deep
+            mathematical structures in prime distribution.
+        </p>
+        <p>
+            Discovered by mathematician Stanisław Ulam in 1963 while doodling during a boring presentation,
+            these patterns show that primes are not randomly distributed but follow mysterious patterns
+            that mathematicians still don't fully understand.
+        </p>
+        <p><strong>Try different sizes to see the patterns emerge!</strong> Larger spirals (200+) show the most dramatic diagonal lines.</p>
+    </div>
+
+    <script>
+        // Simple primality test
+        function isPrime(n) {
+            if (n < 2) return false;
+            if (n === 2) return true;
+            if (n % 2 === 0) return false;
+            const sqrt = Math.floor(Math.sqrt(n));
+            for (let i = 3; i <= sqrt; i += 2) {
+                if (n % i === 0) return false;
+            }
+            return true;
+        }
+
+        // Update cell size display
+        document.getElementById('cellSize').addEventListener('input', function(e) {
+            document.getElementById('cellSizeValue').textContent = e.target.value;
+        });
+
+        function generateSpiral() {
+            const sizeInput = document.getElementById('size');
+            let size = parseInt(sizeInput.value);
+
+            // Ensure odd size
+            if (size % 2 === 0) {
+                size++;
+                sizeInput.value = size;
+            }
+
+            const cellSize = parseInt(document.getElementById('cellSize').value);
+            const colorScheme = document.getElementById('colorScheme').value;
+            const canvas = document.getElementById('spiral');
+            const ctx = canvas.getContext('2d');
+
+            const canvasSize = size * cellSize;
+            canvas.width = canvasSize;
+            canvas.height = canvasSize;
+
+            const startTime = performance.now();
+
+            // Fill background
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(0, 0, canvasSize, canvasSize);
+
+            // Generate spiral
+            const grid = new Array(size * size);
+            let row = Math.floor(size / 2);
+            let col = row;
+            let step = 1;
+            let dir = 0; // 0=right, 1=up, 2=left, 3=down
+            let sidesBeforeInc = 2;
+            let segsLeft = step;
+
+            let primeCount = 0;
+
+            for (let k = 1; k <= size * size; k++) {
+                grid[col + size * row] = k;
+                const prime = isPrime(k);
+                if (prime) primeCount++;
+
+                // Draw cell
+                let color;
+                if (prime) {
+                    switch(colorScheme) {
+                        case 'bw':
+                            color = '#ffffff';
+                            break;
+                        case 'blue':
+                            color = '#4a9eff';
+                            break;
+                        case 'green':
+                            color = '#00ff88';
+                            break;
+                        case 'rainbow':
+                            const hue = (k * 137.5) % 360;
+                            color = `hsl(${hue}, 100%, 50%)`;
+                            break;
+                    }
+                } else {
+                    color = '#0a0a0a';
+                }
+
+                ctx.fillStyle = color;
+                ctx.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
+
+                // Move in spiral
+                switch(dir) {
+                    case 0: col++; break; // right
+                    case 1: row--; break; // up
+                    case 2: col--; break; // left
+                    case 3: row++; break; // down
+                }
+
+                segsLeft--;
+                if (segsLeft === 0) {
+                    dir = (dir + 1) % 4;
+                    segsLeft = step;
+                    sidesBeforeInc--;
+                }
+                if (sidesBeforeInc === 0) {
+                    step++;
+                    segsLeft++;
+                    sidesBeforeInc = 2;
+                }
+            }
+
+            const endTime = performance.now();
+            const totalNumbers = size * size;
+            const percentage = (primeCount / totalNumbers * 100).toFixed(2);
+
+            document.getElementById('stats').innerHTML =
+                `Generated ${size}×${size} spiral (${totalNumbers.toLocaleString()} numbers) in ${(endTime - startTime).toFixed(1)}ms<br>` +
+                `Found ${primeCount.toLocaleString()} primes (${percentage}% of total)`;
+        }
+
+        function downloadImage() {
+            const canvas = document.getElementById('spiral');
+            const link = document.createElement('a');
+            link.download = 'ulam_spiral.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+
+        // Generate initial spiral
+        generateSpiral();
+    </script>
+</body>
+</html>
